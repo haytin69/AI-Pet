@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AI Pet — Mac Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg:#0b0e11; --panel:#12161b; --panel-2:#161b21; --border:#232a33;
+    --text:#e8edf2; --muted:#8a96a3; --orange:#F9870A; --blue:#4FC3F7;
+    --green:#3ddc84; --red:#ff5c5c; --yellow:#ffcf5c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 24px; border-bottom:1px solid var(--border);
+    position:sticky; top:0; background:rgba(11,14,17,0.9); backdrop-filter:blur(8px); z-index:10;
+  }
+  header h1{font-size:16px; margin:0; font-weight:600; letter-spacing:0.2px; display:flex; align-items:center; gap:10px;}
+  header h1 .tiger{color:var(--orange);}
+  .status-pill{
+    display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px;
+    background:var(--panel); border:1px solid var(--border); font-size:13px; font-weight:600;
+  }
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--muted);}
+  .dot.up{background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 2s infinite;}
+  .dot.down{background:var(--red);}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+  .controls{display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted);}
+  .controls input{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding:6px 10px; border-radius:6px; font-size:12px; width:220px; font-family:ui-monospace,monospace;
+  }
+  main{padding:20px 24px 60px; max-width:1200px; margin:0 auto;}
+  .grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:14px;}
+  @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr);}}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px;
+  }
+  .card .label{font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); margin-bottom:8px;}
+  .card .value{font-size:22px; font-weight:600;}
+  .card .sub{font-size:12px; color:var(--muted); margin-top:4px;}
+  .value.orange{color:var(--orange);} .value.blue{color:var(--blue);}
+  .value.green{color:var(--green);} .value.red{color:var(--red);}
+  section{margin-bottom:16px;}
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden;
+  }
+  .panel-head{
+    padding:12px 16px; border-bottom:1px solid var(--border); font-size:13px; font-weight:600;
+    display:flex; align-items:center; justify-content:space-between; color:var(--text);
+  }
+  .panel-head .count{color:var(--muted); font-weight:400; font-size:12px;}
+  .panel-body{padding:0;}
+  .log-row{
+    padding:12px 16px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:6px;
+  }
+  .log-row:last-child{border-bottom:none;}
+  .log-row .meta{display:flex; justify-content:space-between; font-size:11px; color:var(--muted);}
+  .log-row .heard{font-size:13px; color:var(--blue);}
+  .log-row .reply{font-size:13px; color:var(--text);}
+  .log-row .heard::before{content:"you  "; color:var(--muted);}
+  .log-row .reply::before{content:"pet  "; color:var(--muted);}
+  .lat-bar-row{display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); margin-top:2px;}
+  .lat-bar-track{flex:1; height:5px; background:var(--panel-2); border-radius:3px; overflow:hidden;}
+  .lat-bar-fill{height:100%; background:linear-gradient(90deg,var(--orange),var(--blue));}
+  .lat-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .chip{
+    font-size:11px; padding:4px 8px; border-radius:6px; background:var(--panel-2);
+    border:1px solid var(--border); color:var(--muted); font-family:ui-monospace,monospace;
+  }
+  .chip b{color:var(--text);}
+  .empty{padding:24px; text-align:center; color:var(--muted); font-size:13px;}
+  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media (max-width:900px){.two-col{grid-template-columns:1fr;}}
+  pre.md{
+    margin:0; padding:14px 16px; font-size:12px; line-height:1.6; color:var(--muted);
+    white-space:pre-wrap; word-break:break-word; max-height:260px; overflow-y:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  .toggle-btn{
+    background:none; border:1px solid var(--border); color:var(--muted); font-size:11px;
+    padding:3px 8px; border-radius:6px; cursor:pointer;
+  }
+  .toggle-btn:hover{color:var(--text); border-color:var(--muted);}
+  .offline-banner{
+    display:none; background:rgba(255,92,92,0.1); border:1px solid var(--red); color:var(--red);
+    padding:10px 16px; border-radius:8px; font-size:13px; margin-bottom:14px;
+  }
+  .restart-btn{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    font-size:12px; font-weight:600; padding:7px 12px; border-radius:8px; cursor:pointer;
+    display:flex; align-items:center; gap:6px; transition:border-color 0.15s, color 0.15s;
+  }
+  .restart-btn:hover{border-color:var(--red); color:var(--red);}
+  .restart-btn:disabled{opacity:0.5; cursor:default; border-color:var(--border); color:var(--muted);}
+  .restart-btn.confirming{border-color:var(--yellow); color:var(--yellow);}
+  .restart-msg{
+    font-size:12px; color:var(--muted); margin-left:10px;
+  }
+  .restart-msg.ok{color:var(--green);}
+  .restart-msg.err{color:var(--red);}
+  footer{text-align:center; color:var(--muted); font-size:11px; padding:20px; opacity:0.6;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="tiger">🐯</span> AI Pet — Mac Monitor</h1>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <div class="controls">
+      server:
+      <input id="baseUrl" type="text" value="http://localhost:8765" spellcheck="false" />
+    </div>
+    <div class="status-pill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">connecting…</span>
+    </div>
+    <button class="restart-btn" id="restartBtn" onclick="handleRestartClick()">⟲ Restart server</button>
+    <span class="restart-msg" id="restartMsg"></span>
+  </div>
+</header>
+
+<main>
+  <div class="offline-banner" id="offlineBanner">
+    Can't reach the server at the address above. Is <code>python server.py</code> running on this Mac?
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Server</div>
+      <div class="value" id="serverStatus">—</div>
+      <div class="sub" id="uptime">uptime —</div>
+    </div>
+    <div class="card">
+      <div class="label">Watch</div>
+      <div class="value" id="watchStatus">—</div>
+      <div class="sub" id="watchSub">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Replies this session</div>
+      <div class="value orange" id="replyCount">—</div>
+      <div class="sub" id="lastReplyAt">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Last error</div>
+      <div class="value red" id="lastError">none</div>
+      <div class="sub" id="lastErrorAt">—</div>
+    </div>
+  </div>
+
+  <section>
+    <div class="panel">
+      <div class="panel-head">Last reply latency <span class="count" id="latencyTotal"></span></div>
+      <div class="panel-body" style="padding:14px 16px;">
+        <div id="latencyChips" class="lat-chips">
+          <span class="empty" style="padding:0;">no replies yet</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <div class="panel-head">Conversation history <span class="count" id="historyCount">0 turns</span></div>
+      <div class="panel-body" id="historyBody">
+        <div class="empty">nothing heard yet this server run</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="two-col">
+    <div class="panel">
+      <div class="panel-head">
+        memory.md
+        <button class="toggle-btn" onclick="refreshText('memory')">refresh</button>
+      </div>
+      <pre class="md" id="memoryBody">loading…</pre>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        soul.md (active persona)
+        <button class="toggle-btn" onclick="refreshText('soul')">refresh</button>
+      </div>
+      <pre class="md" id="soulBody">loading…</pre>
+    </div>
+  </section>
+
+  <footer>polls /status every 2s · /memory + /soul every 15s · OPE-233</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const baseUrlInput = $('baseUrl');
+baseUrlInput.value = localStorage.getItem('aipet_monitor_base_url') || baseUrlInput.value;
+baseUrlInput.addEventListener('change', () => {
+  localStorage.setItem('aipet_monitor_base_url', baseUrlInput.value.trim());
+});
+
+function fmtDuration(s) {
+  if (s == null) return '—';
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+function fmtTime(epoch) {
+  if (epoch == null) return '—';
+  const d = new Date(epoch * 1000);
+  return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+function fmtAgo(epoch) {
+  if (epoch == null) return '—';
+  const diff = (Date.now() / 1000) - epoch;
+  if (diff < 60) return `${Math.floor(diff)}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  return `${Math.floor(diff / 3600)}h ago`;
+}
+function esc(s) {
+  return (s || '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+const LATENCY_STAGES = [
+  ['stt', 'STT'], ['llm_first_token', 'LLM first tok'], ['first_audio', 'First audio'],
+  ['llm_total', 'LLM total'], ['tts', 'TTS'], ['total', 'Total'],
+];
+
+function renderLatencyChips(container, latency) {
+  if (!latency) { container.innerHTML = '<span class="empty" style="padding:0;">no replies yet</span>'; return; }
+  const maxVal = Math.max(...LATENCY_STAGES.map(([k]) => latency[k] || 0), 0.01);
+  container.innerHTML = LATENCY_STAGES.map(([key, label]) => {
+    const v = latency[key];
+    if (v == null) return '';
+    const pct = Math.min(100, (v / maxVal) * 100);
+    return `<span class="chip" style="display:flex; flex-direction:column; gap:4px; min-width:110px;">
+      <span>${label}: <b>${v.toFixed(2)}s</b></span>
+      <span class="lat-bar-track" style="height:4px;"><span class="lat-bar-fill" style="width:${pct}%;"></span></span>
+    </span>`;
+  }).join('');
+}
+
+function renderHistory(container, log) {
+  if (!log || log.length === 0) {
+    container.innerHTML = '<div class="empty">nothing heard yet this server run</div>';
+    return;
+  }
+  const rows = log.slice().reverse().map(turn => `
+    <div class="log-row">
+      <div class="meta">
+        <span>${fmtTime(turn.at)} · ${fmtAgo(turn.at)}</span>
+        <span>${turn.latency && turn.latency.total != null ? turn.latency.total.toFixed(2) + 's' : ''}</span>
+      </div>
+      <div class="heard">${esc(turn.heard) || '(nothing transcribed)'}</div>
+      <div class="reply">${esc(turn.reply) || '(no reply audio)'}</div>
+    </div>
+  `).join('');
+  container.innerHTML = rows;
+}
+
+async function pollStatus() {
+  const base = baseUrlInput.value.trim().replace(/\/$/, '');
+  try {
+    const res = await fetch(`${base}/status`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    $('offlineBanner').style.display = 'none';
+    $('statusDot').className = 'dot up';
+    $('statusText').textContent = 'online';
+    $('serverStatus').textContent = 'Running';
+    $('serverStatus').className = 'value green';
+    $('uptime').textContent = `uptime ${fmtDuration(data.uptime_s)}`;
+
+    if (data.connected) {
+      $('watchStatus').textContent = 'Connected';
+      $('watchStatus').className = 'value blue';
+      $('watchSub').textContent = `${data.client || 'unknown'} · since ${fmtTime(data.connected_since)}`;
+    } else {
+      $('watchStatus').textContent = 'Not connected';
+      $('watchStatus').className = 'value';
+      $('watchSub').textContent = 'waiting for the watch to open a session';
+    }
+
+    $('replyCount').textContent = data.reply_count ?? 0;
+    const lastTurn = (data.session_log || [])[data.session_log.length - 1];
+    $('lastReplyAt').textContent = lastTurn ? `last: ${fmtAgo(lastTurn.at)}` : 'no replies yet';
+
+    if (data.last_error) {
+      $('lastError').textContent = 'Error';
+      $('lastErrorAt').textContent = `${fmtAgo(data.last_error.at)} · ${data.last_error.message}`;
+      $('lastErrorAt').title = data.last_error.message;
+    } else {
+      $('lastError').textContent = 'none';
+      $('lastError').className = 'value';
+      $('lastErrorAt').textContent = '—';
+    }
+
+    $('latencyTotal').textContent = data.last_latency && data.last_latency.total != null
+      ? `total ${data.last_latency.total.toFixed(2)}s` : '';
+    renderLatencyChips($('latencyChips'), data.last_latency);
+
+    $('historyCount').textContent = `${(data.session_log || []).length} turns`;
+    renderHistory($('historyBody'), data.session_log);
+  } catch (e) {
+    $('offlineBanner').style.display = 'block';
+    $('statusDot').className = 'dot down';
+    $('statusText').textContent = 'offline';
+    $('serverStatus').textContent = 'Unreachable';
+    $('serverStatus').className = 'value red';
+    $('uptime').textContent = '';
+    $('watchStatus').textContent = '—';
+    $('watchSub').textContent = '—';
+  }
+}
+
+async function refreshText(kind) {
+  const base = baseUrlInput.value.trim().replace(/\/$/, '');
+  const el = $(kind + 'Body');
+  try {
+    const res = await fetch(`${base}/${kind}`, { cache: 'no-store' });
+    const data = await res.json();
+    el.textContent = data.content && data.content.trim() ? data.content : '(empty)';
+  } catch (e) {
+    el.textContent = 'could not load — is the server running?';
+  }
+}
+
+// OPE-234: "Restart server" — click-to-arm rather than a raw confirm()
+// dialog (easier to blow through by reflex), then a second click within
+// CONFIRM_WINDOW_MS actually fires the POST. Reverts to the unarmed label
+// on its own if the owner doesn't follow through.
+const CONFIRM_WINDOW_MS = 4000;
+let restartArmed = false;
+let restartArmTimer = null;
+
+function setRestartMsg(text, kind) {
+  const el = $('restartMsg');
+  el.textContent = text;
+  el.className = 'restart-msg' + (kind ? ' ' + kind : '');
+}
+
+async function handleRestartClick() {
+  const btn = $('restartBtn');
+
+  if (!restartArmed) {
+    restartArmed = true;
+    btn.classList.add('confirming');
+    btn.textContent = '⟲ Click again to confirm';
+    setRestartMsg('this will interrupt an in-progress reply, if any', '');
+    clearTimeout(restartArmTimer);
+    restartArmTimer = setTimeout(() => {
+      restartArmed = false;
+      btn.classList.remove('confirming');
+      btn.textContent = '⟲ Restart server';
+      setRestartMsg('', '');
+    }, CONFIRM_WINDOW_MS);
+    return;
+  }
+
+  // Second click within the window — actually restart.
+  clearTimeout(restartArmTimer);
+  restartArmed = false;
+  btn.classList.remove('confirming');
+  btn.disabled = true;
+  btn.textContent = '⟲ Restarting…';
+  setRestartMsg('sent — watching for it to come back online…', '');
+
+  const base = baseUrlInput.value.trim().replace(/\/$/, '');
+  try {
+    const res = await fetch(`${base}/restart`, { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      setRestartMsg(`launchctl accepted (${data.target})`, 'ok');
+    } else {
+      setRestartMsg(`launchctl error: ${data.error || data.stderr || 'unknown'}`, 'err');
+    }
+  } catch (e) {
+    // Expected in the common case — the process serving this response is
+    // the one about to be killed, so the connection dropping mid-response
+    // (rather than a clean JSON body) usually just means the restart
+    // actually happened. The 2s poll loop below will confirm either way.
+    setRestartMsg('connection dropped (expected if the restart landed) — watching /status…', '');
+  } finally {
+    btn.textContent = '⟲ Restart server';
+    btn.disabled = false;
+  }
+}
+
+pollStatus();
+refreshText('memory');
+refreshText('soul');
+setInterval(pollStatus, 2000);
+setInterval(() => { refreshText('memory'); refreshText('soul'); }, 15000);
+</script>
+</body>
+</html>

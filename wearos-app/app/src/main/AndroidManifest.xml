@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <!-- Needed starting OPE-195 (mic capture) and OPE-196 (WebSocket client)
+         — declared now so the manifest doesn't need touching again for those. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- OPE-197 fix: required to hold a WifiManager.MulticastLock during mDNS
+         discovery. Without ACCESS_WIFI_STATE + CHANGE_WIFI_MULTICAST_STATE
+         (and actually acquiring the lock — see MdnsDiscovery.kt), Android's
+         WiFi power management silently drops incoming multicast packets, so
+         NsdManager.discoverServices() starts but never sees the mDNS
+         response — discovery times out and the app falls back to the
+         hardcoded IP every time, which is exactly the on-device symptom that
+         reopened this ticket. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <!-- OPE-196: the server is ws:// (not wss://) since it's plain-HTTP-over-
+         LAN to the Mac mini, so cleartext must be allowed (blocked by
+         default on API 28+). -->
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault"
+        android:usesCleartextTraffic="true">
+
+        <!-- Declares this as a standalone Wear app (doesn't require a paired
+             phone companion app to install/run). -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
+
+        <uses-library
+            android:name="com.google.android.wearable"
+            android:required="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- OPE-195: foreground service so mic capture survives screen
+             dimming / the app losing foreground focus on Wear OS. -->
+        <service
+            android:name=".audio.MicCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+</manifest>

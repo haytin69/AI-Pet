@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.aipet.server</string>
+
+	<!-- Runs the FastAPI/WebSocket server using the venv's python so all
+	     mlx-lm/mlx-audio deps resolve correctly. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/nothingness/AI Pet/.venv/bin/python</string>
+		<string>/Users/nothingness/AI Pet/server.py</string>
+		<string>--port</string>
+		<string>8765</string>
+	</array>
+
+	<key>WorkingDirectory</key>
+	<string>/Users/nothingness/AI Pet</string>
+
+	<!-- Start on login... -->
+	<key>RunAtLoad</key>
+	<true/>
+
+	<!-- ...and restart automatically if it crashes or the Mac wakes from
+	     sleep and the process died. Keeps the model resident in memory so
+	     there's no per-session cold-start cost (the whole point of OPE-193). -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+
+	<key>StandardOutPath</key>
+	<string>/Users/nothingness/AI Pet/logs/server.out.log</string>
+
+	<key>StandardErrorPath</key>
+	<string>/Users/nothingness/AI Pet/logs/server.err.log</string>
+
+	<!-- Give the Mac mini's display/system a moment after login before we
+	     try to grab the mic/audio devices and load ~4GB of models. -->
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>
